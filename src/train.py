@@ -221,7 +221,7 @@ def train(X: pd.DataFrame, y: pd.Series) -> dict:
 def export(results: dict, X: pd.DataFrame, y: pd.Series, df: pd.DataFrame,
            teams: list[str], out_dir: Path, docs_dir: Path) -> None:
     # The compact logistic regression is the deployment target: best rolling
-    # log-loss, calibrated probabilities, fully interpretable, and its six
+    # log-loss, fully interpretable, and its six
     # coefficients can be evaluated client-side in JavaScript.
     lr_params = results["logistic_regression_compact"]["best_params"]
     deploy = LogisticRegression(max_iter=2000, fit_intercept=False, **lr_params)
