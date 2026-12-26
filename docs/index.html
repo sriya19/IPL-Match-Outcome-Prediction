@@ -1,205 +1,316 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>IPL Match Outcome Predictor</title>
+<title>IPL Match Outcome Prediction demo | Sriya Pothula</title>
+<meta name="description" content="Pick two IPL teams, a venue and the toss, and see what a simple model predicts before the first ball. It is right about 54% of the time on later matches, and the page says so.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070b1a'/%3E%3Cpath d='M16 44 28 20 44 34 50 16' fill='none' stroke='%236fd0ff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='16' cy='44' r='5' fill='%236fd0ff'/%3E%3Ccircle cx='28' cy='20' r='5' fill='%23ffb454'/%3E%3Ccircle cx='44' cy='34' r='5' fill='%236fd0ff'/%3E%3Ccircle cx='50' cy='16' r='4' fill='%23ffb454'/%3E%3C/svg%3E">
+<script>
+  (function () { try { var t = localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {} })();
+</script>
 <style>
   :root {
-    --bg: #0b1220;
-    --panel: #131c2e;
-    --panel-2: #1a2540;
-    --text: #e8eefb;
-    --muted: #93a4c3;
-    --accent: #f5a623;
-    --team-a: #4da3ff;
-    --team-b: #ff6b6b;
-    --border: #25334f;
+    --bg: #070b1a; --surface: #0f1736; --inset: #070b1a;
+    --line: rgba(164, 182, 255, 0.18); --line-strong: rgba(164, 182, 255, 0.34);
+    --text: #edf0fa; --muted: #aab4d6;
+    --warm: #ffb454; --warm-ink: #1c1203; --cool: #74d4ff; --danger: #ff8d80;
+    --team-a: #38a3da; --team-b: #d48524; --on-team: #06101f;
+    color-scheme: dark;
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root[data-theme="light"] {
+    --bg: #f5f2ea; --surface: #ffffff; --inset: #f5f2ea;
+    --line: rgba(20, 30, 70, 0.16); --line-strong: rgba(20, 30, 70, 0.34);
+    --text: #101836; --muted: #47516f;
+    --warm: #a84a05; --warm-ink: #ffffff; --cool: #0a5f93; --danger: #b3261e;
+    --team-a: #0a5f93; --team-b: #a84a05; --on-team: #ffffff;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body {
-    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
-    background: radial-gradient(1200px 600px at 70% -10%, #1b2a4a 0%, var(--bg) 55%);
-    color: var(--text);
-    min-height: 100vh;
-    padding: 32px 16px 64px;
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 1rem; line-height: 1.6;
   }
-  .container { max-width: 880px; margin: 0 auto; }
-  header { text-align: center; margin-bottom: 28px; }
-  header h1 { font-size: 1.9rem; letter-spacing: .5px; }
-  header h1 span { color: var(--accent); }
-  header p { color: var(--muted); margin-top: 8px; font-size: .95rem; }
-  .card {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 24px;
-    margin-bottom: 20px;
-  }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
-  label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .8px; }
-  select {
-    width: 100%; padding: 10px 12px; border-radius: 8px;
-    background: var(--panel-2); color: var(--text);
-    border: 1px solid var(--border); font-size: .95rem;
-  }
-  .field { margin-bottom: 4px; }
-  button {
-    width: 100%; margin-top: 18px; padding: 13px;
-    background: linear-gradient(135deg, var(--accent), #e0801f);
-    color: #14181f; font-weight: 700; font-size: 1rem;
-    border: none; border-radius: 9px; cursor: pointer;
-    transition: transform .08s ease;
-  }
-  button:hover { transform: translateY(-1px); }
-  .error { color: #ff8585; margin-top: 12px; font-size: .9rem; display: none; }
-  #result { display: none; }
-  .versus { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 10px; gap: 8px; flex-wrap: wrap; }
-  .versus .a { color: var(--team-a); } .versus .b { color: var(--team-b); }
-  .bar {
-    display: flex; height: 38px; border-radius: 9px; overflow: hidden;
-    border: 1px solid var(--border); font-weight: 700; font-size: .95rem;
-  }
-  .bar .a { background: var(--team-a); color: #07203a; display: flex; align-items: center; padding-left: 12px; min-width: 64px; transition: width .5s ease; }
-  .bar .b { background: var(--team-b); color: #3a0707; display: flex; align-items: center; justify-content: flex-end; padding-right: 12px; flex: 1; }
-  .verdict { text-align: center; margin: 16px 0 4px; font-size: 1.05rem; }
-  .verdict strong { color: var(--accent); }
-  details { margin-top: 16px; }
-  summary { cursor: pointer; color: var(--muted); font-size: .9rem; }
-  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .88rem; }
-  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); }
-  th { color: var(--muted); font-weight: 600; }
-  td.num { font-variant-numeric: tabular-nums; text-align: right; }
-  .pos { color: #7ee2a8; } .neg { color: #ff9a9a; }
-  footer { text-align: center; color: var(--muted); font-size: .82rem; margin-top: 28px; line-height: 1.6; }
-  footer a { color: var(--accent); }
-  .meta { font-size: .82rem; color: var(--muted); margin-top: 10px; text-align: center; }
+  h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
+  ul, ol { padding: 0; list-style: none; }
+  h1 { font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif; font-weight: 600; font-size: clamp(2rem, 4.6vw, 3.1rem); line-height: 1.1; margin: 0.15em 0 0.3em; }
+  h2 { font-size: 1.05rem; font-weight: 650; line-height: 1.3; margin-bottom: 0.4em; }
+  a { color: var(--cool); text-underline-offset: 0.2em; }
+  :focus-visible { outline: 2px solid var(--cool); outline-offset: 3px; border-radius: 4px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; padding: 8px clamp(18px, 4vw, 48px); border-bottom: 1px solid var(--line); }
+  .top a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text); text-decoration: none; font-family: "Iowan Old Style", Georgia, serif; font-size: 1.1rem; font-weight: 600; }
+  .top a span { margin-left: 0.4em; font-family: system-ui, sans-serif; font-size: 0.9rem; font-weight: 500; color: var(--muted); }
+  .icon-btn { width: 44px; height: 44px; border: 1px solid var(--line-strong); border-radius: 999px; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+  main { max-width: 1040px; margin: 0 auto; padding: clamp(24px, 4vw, 48px) clamp(18px, 4vw, 48px) 64px; }
+  .kicker { font-size: 0.78rem; font-weight: 650; letter-spacing: 0.16em; text-transform: uppercase; color: var(--warm); }
+  .lede { max-width: 64ch; font-size: 1.08rem; }
+  .notice { max-width: 64ch; margin-top: 14px; padding: 0.6em 0.9em; border-left: 3px solid var(--warm); border-radius: 4px; background: color-mix(in srgb, var(--warm) 10%, transparent); font-size: 0.92rem; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 28px; align-items: start; }
+  .stack { display: grid; gap: 16px; min-width: 0; }
+  .card { padding: clamp(16px, 2vw, 22px); border: 1px solid var(--line); border-radius: 18px; background: var(--surface); min-width: 0; }
+  .hint { color: var(--muted); font-size: 0.9rem; }
+  .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 10px; }
+  .field { display: grid; gap: 6px; min-width: 0; }
+  .field--wide { grid-column: 1 / -1; }
+  label { font-size: 0.82rem; color: var(--muted); }
+  select { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--inset); color: var(--text); font: inherit; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0.6em 1.25em; border: 1px solid transparent; border-radius: 999px; font: inherit; font-weight: 620; text-decoration: none; cursor: pointer; }
+  .btn--primary { width: 100%; margin-top: 18px; background: var(--warm); color: var(--warm-ink); }
+  .btn--ghost { border-color: var(--line-strong); color: var(--text); background: transparent; }
+  .error { margin-top: 12px; color: var(--danger); font-size: 0.92rem; }
+  .names { display: flex; justify-content: space-between; gap: 12px; font-weight: 650; margin: 6px 0 8px; }
+  .names span:last-child { text-align: right; }
+  .split { display: flex; gap: 2px; height: 34px; border-radius: 10px; overflow: hidden; }
+  .split div { display: flex; align-items: center; min-width: 3.6em; padding: 0 10px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--on-team); transition: flex-basis 0.35s ease; }
+  .split .a { background: var(--team-a); }
+  .split .b { background: var(--team-b); justify-content: flex-end; flex: 1; }
+  .verdict { margin-top: 12px; font-size: 1.05rem; }
+  .verdict small { display: block; color: var(--muted); font-size: 0.88rem; }
+  dl.record { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+  dl.record div { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--inset); }
+  dl.record dt { font-size: 0.78rem; color: var(--muted); }
+  dl.record dd { font-weight: 650; font-variant-numeric: tabular-nums; }
+  dl.record small { display: block; font-weight: 400; color: var(--muted); font-size: 0.8rem; }
+  details { margin-top: 14px; font-size: 0.9rem; }
+  summary { cursor: pointer; padding: 6px 0; color: var(--cool); }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; margin-top: 8px; }
+  th, td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; font-weight: 400; }
+  thead th { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .notes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 28px; }
+  .notes ul { display: grid; gap: 0.5em; }
+  .notes li { position: relative; padding-left: 1.1em; font-size: 0.94rem; }
+  .notes li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 6px; height: 6px; border-radius: 50%; background: var(--cool); }
+  .foot { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+  .credit { margin-top: 20px; }
+  @media (max-width: 860px) { .grid, .notes { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 480px) { .fields, dl.record { grid-template-columns: minmax(0, 1fr); } .top a span { display: none; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
-<div class="container">
-  <header>
-    <h1>🏏 IPL <span>Match Outcome</span> Predictor</h1>
-    <p>Logistic-regression model trained on every IPL match from 2008&ndash;2024 (AIT 582 &middot; Team 4)</p>
-  </header>
+<header class="top">
+  <a href="https://sriya19.github.io/My-Portfolio/#projects">&larr; Sriya Pothula <span>/ Projects</span></a>
+  <button type="button" class="icon-btn" id="themeToggle" aria-label="Switch to light theme">&#9728;</button>
+</header>
 
-  <div class="card">
-    <div class="grid">
-      <div class="field">
-        <label for="teamA">Team A</label>
-        <select id="teamA"></select>
+<main>
+  <p class="kicker">Project demo</p>
+  <h1>IPL Match Outcome Prediction</h1>
+  <p class="lede">Pick two teams, a venue and the toss, and see who a simple model favours before the first ball is bowled.</p>
+  <p class="notice" id="honest">Predicting cricket before a match is hard. On later matches it had not seen, this model picked the winner about 54% of the time. A coin gets 50%.</p>
+
+  <noscript><p class="notice">This demo needs JavaScript, because the model runs in your browser.</p></noscript>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="pickTitle">
+      <h2 id="pickTitle">Set up a match</h2>
+      <div class="fields">
+        <div class="field"><label for="teamA">Team A</label><select id="teamA"></select></div>
+        <div class="field"><label for="teamB">Team B</label><select id="teamB"></select></div>
+        <div class="field field--wide"><label for="city">Venue city</label><select id="city"></select></div>
+        <div class="field"><label for="tossWinner">Toss won by</label><select id="tossWinner"></select></div>
+        <div class="field"><label for="tossDecision">Toss decision</label>
+          <select id="tossDecision"><option value="bat">Bat first</option><option value="field">Field first</option></select>
+        </div>
       </div>
-      <div class="field">
-        <label for="teamB">Team B</label>
-        <select id="teamB"></select>
-      </div>
-      <div class="field">
-        <label for="city">Match city</label>
-        <select id="city"></select>
-      </div>
-      <div class="field">
-        <label for="tossWinner">Toss won by</label>
-        <select id="tossWinner"></select>
-      </div>
-      <div class="field">
-        <label for="tossDecision">Toss decision</label>
-        <select id="tossDecision">
-          <option value="bat">Bat first</option>
-          <option value="field">Field first</option>
-        </select>
-      </div>
+      <button type="button" class="btn btn--primary" id="predictBtn">Predict the winner</button>
+      <p class="error" id="error" role="alert" hidden></p>
+    </section>
+
+    <div class="stack">
+      <section class="card" id="result" aria-labelledby="resultTitle" aria-live="polite" hidden>
+        <h2 id="resultTitle">Prediction</h2>
+        <div class="names"><span id="nameA"></span><span id="nameB"></span></div>
+        <div class="split" role="img" id="probBar"><div class="a" id="barA"></div><div class="b" id="barB"></div></div>
+        <p class="verdict" id="verdict"></p>
+        <details>
+          <summary>What pushed the prediction</summary>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Signal</th><th scope="col" class="num">Value</th><th scope="col" class="num">Weight</th><th scope="col" class="num">Effect</th></tr></thead>
+              <tbody id="contribBody"></tbody>
+            </table>
+          </div>
+          <p class="hint" style="margin-top:8px">Values are from team A's side. Effect is value times weight, in log-odds. A positive effect favours team A, and the effects add up to the prediction.</p>
+        </details>
+      </section>
+
+      <section class="card" aria-labelledby="h2hTitle">
+        <h2 id="h2hTitle">Head to head</h2>
+        <p class="hint" id="h2hNote" aria-live="polite"></p>
+        <div class="names"><span id="h2hA"></span><span id="h2hB"></span></div>
+        <div class="split" role="img" id="h2hBar"><div class="a" id="h2hBarA"></div><div class="b" id="h2hBarB"></div></div>
+        <dl class="record" id="records"></dl>
+      </section>
     </div>
-    <button id="predictBtn">Predict winner</button>
-    <div class="error" id="error"></div>
   </div>
 
-  <div class="card" id="result">
-    <div class="versus"><span class="a" id="nameA"></span><span class="b" id="nameB"></span></div>
-    <div class="bar">
-      <div class="a" id="barA">50%</div>
-      <div class="b" id="barB">50%</div>
-    </div>
-    <p class="verdict" id="verdict"></p>
-    <details>
-      <summary>How the model arrived at this (feature contributions)</summary>
-      <table>
-        <thead><tr><th>Feature</th><th>Value</th><th>Coefficient</th><th>Log-odds</th></tr></thead>
-        <tbody id="contribBody"></tbody>
-      </table>
-    </details>
-    <p class="meta" id="modelMeta"></p>
+  <div class="notes">
+    <section class="card">
+      <h2>How it works</h2>
+      <ul>
+        <li>The data is every IPL match from 2008 to 2024. That is 1,095 matches, and the <span id="usedMatches">1,076</span> that had a winner were used.</li>
+        <li>Six signals describe a match from team A's side: career win rate, form over the last 10 matches, head-to-head record, the toss, batting order and home advantage.</li>
+        <li>A logistic regression turns those six numbers into a probability. Swapping the teams flips every signal, so the two probabilities always add to 100%.</li>
+        <li>The model is six weights in a small file. Your browser does the arithmetic.</li>
+      </ul>
+    </section>
+    <section class="card">
+      <h2>What I learned about leakage</h2>
+      <ul>
+        <li>A random train and test split looks better than it should. It lets the model learn how strong a team was in 2022 and then "predict" a match from 2019.</li>
+        <li>So every signal for a match is built only from matches played before it. The running totals are updated after the row is written, never before.</li>
+        <li>Testing follows time too: train on the past, predict the next block of matches, then move forward. That is how the 54% was measured.</li>
+        <li>Team names as inputs were tried and dropped. They scored slightly higher on accuracy but gave worse probabilities, and squads are rebuilt at each big auction anyway.</li>
+      </ul>
+    </section>
+    <section class="card">
+      <h2>Limits</h2>
+      <ul>
+        <li id="limitScore">About 54% accuracy and a ROC-AUC of 0.55 on later matches. That is a small edge over a coin, not a forecast to bet on.</li>
+        <li>The edge is not steady. Across the five test blocks, accuracy ran from 45% to 60%.</li>
+        <li>It knows nothing about players, injuries, pitch or weather. Those matter more than anything it does know.</li>
+        <li>Team records stop at the end of the 2024 season.</li>
+      </ul>
+    </section>
   </div>
 
-  <footer>
-    Model: regularized logistic regression over leakage-free rolling features
-    (team win rate, recent form, head-to-head record, toss, batting order, home advantage).<br>
-    Honest chronological backtest accuracy is &asymp;54&ndash;55% &mdash; pre-match IPL outcomes are close to a coin flip, so treat this as a probability estimate, not a guarantee.<br>
-    Data: <a href="https://www.kaggle.com/datasets/patrickb1912/ipl-complete-dataset-20082020" target="_blank" rel="noopener">IPL Complete Dataset (Kaggle)</a> &middot;
-    Code &amp; paper: <a href="https://github.com/sriya19/IPL-Match-Outcome-Prediction" target="_blank" rel="noopener">GitHub repository</a>
-  </footer>
-</div>
+  <p class="hint credit">Course team project (AIT 582, Team 4): Sadiya Puspo, Sai Padma Sriya Pothula and Adi Mohan. Data: <a href="https://www.kaggle.com/datasets/patrickb1912/ipl-complete-dataset-20082020" target="_blank" rel="noopener">IPL Complete Dataset on Kaggle</a>.</p>
+  <p class="foot">
+    <a class="btn btn--ghost" href="https://github.com/sriya19/IPL-Match-Outcome-Prediction" target="_blank" rel="noopener">View the code</a>
+    <a class="btn btn--ghost" href="https://sriya19.github.io/My-Portfolio/#projects">Back to the portfolio</a>
+  </p>
+</main>
 
 <script>
 let MODEL = null;
+const $ = (id) => document.getElementById(id);
 
 const FEATURE_LABELS = {
-  win_rate_diff: "Career win-rate edge",
-  form_diff: "Recent form edge (last 10)",
-  h2h_diff: "Head-to-head edge",
+  win_rate_diff: "Career win rate, A minus B",
+  form_diff: "Form in the last 10, A minus B",
+  h2h_diff: "Head-to-head record",
   toss_won: "Won the toss",
   bats_first: "Bats first",
-  home_advantage: "Home advantage",
+  home_advantage: "Playing at home",
 };
 
+// Theme, shared with the portfolio through localStorage.
+(function () {
+  const root = document.documentElement;
+  const button = $("themeToggle");
+  const apply = (theme, save) => {
+    root.dataset.theme = theme;
+    button.textContent = theme === "dark" ? "\u2600" : "\u263E";
+    button.setAttribute("aria-label", theme === "dark" ? "Switch to light theme" : "Switch to dark theme");
+    if (save) { try { localStorage.setItem("theme", theme); } catch (e) {} }
+  };
+  apply(root.dataset.theme || "dark", false);
+  button.addEventListener("click", () => apply(root.dataset.theme === "dark" ? "light" : "dark", true));
+})();
+
 async function init() {
-  const res = await fetch("model.json");
-  MODEL = await res.json();
-
-  const teams = MODEL.teams.slice().sort((a, b) => {
-    const act = t => MODEL.team_stats[t].active ? 0 : 1;
-    return act(a) - act(b) || a.localeCompare(b);
-  });
-  const active = teams.filter(t => MODEL.team_stats[t].active);
-  const defunct = teams.filter(t => !MODEL.team_stats[t].active);
-
-  for (const id of ["teamA", "teamB"]) {
-    const sel = document.getElementById(id);
-    const gActive = document.createElement("optgroup");
-    gActive.label = "Current franchises";
-    active.forEach(t => gActive.appendChild(new Option(t, t)));
-    sel.appendChild(gActive);
-    const gOld = document.createElement("optgroup");
-    gOld.label = "Former franchises";
-    defunct.forEach(t => gOld.appendChild(new Option(t, t)));
-    sel.appendChild(gOld);
+  try {
+    const res = await fetch("model.json");
+    if (!res.ok) throw new Error(res.status);
+    MODEL = await res.json();
+  } catch (e) {
+    showError("The model file could not be loaded. Please reload the page.");
+    return;
   }
-  document.getElementById("teamA").value = active[0];
-  document.getElementById("teamB").value = active[1];
 
-  const citySel = document.getElementById("city");
-  citySel.appendChild(new Option("Neutral / other venue", ""));
-  MODEL.cities.forEach(c => citySel.appendChild(new Option(c, c)));
+  const teams = MODEL.teams.slice().sort((a, b) => a.localeCompare(b));
+  const active = teams.filter((t) => MODEL.team_stats[t].active);
+  const former = teams.filter((t) => !MODEL.team_stats[t].active);
+  for (const id of ["teamA", "teamB"]) {
+    const sel = $(id);
+    const g1 = document.createElement("optgroup"); g1.label = "Current teams";
+    active.forEach((t) => g1.appendChild(new Option(t, t)));
+    const g2 = document.createElement("optgroup"); g2.label = "Former teams";
+    former.forEach((t) => g2.appendChild(new Option(t, t)));
+    sel.append(g1, g2);
+  }
+  $("teamA").value = active[0];
+  $("teamB").value = active[1];
 
-  ["teamA", "teamB"].forEach(id =>
-    document.getElementById(id).addEventListener("change", syncTossOptions));
+  const citySel = $("city");
+  citySel.appendChild(new Option("Neutral or other venue", ""));
+  MODEL.cities.forEach((c) => citySel.appendChild(new Option(c, c)));
+
+  ["teamA", "teamB"].forEach((id) => $(id).addEventListener("change", () => {
+    syncTossOptions();
+    drawHeadToHead();
+    showError("");
+    $("result").hidden = true;
+  }));
+  ["city", "tossWinner", "tossDecision"].forEach((id) => $(id).addEventListener("change", () => { if (!$("result").hidden) run(); }));
+  $("predictBtn").addEventListener("click", run);
+
+  const acc = (MODEL.test_accuracy * 100).toFixed(0);
+  $("honest").textContent = `Predicting cricket before a match is hard. On later matches it had not seen, this model picked the winner about ${acc}% of the time. A coin gets 50%.`;
+  $("limitScore").textContent = `About ${acc}% accuracy and a ROC-AUC of ${MODEL.test_roc_auc.toFixed(2)} on later matches. That is a small edge over a coin, not a forecast to bet on.`;
+  $("usedMatches").textContent = MODEL.n_matches.toLocaleString("en-US");
   syncTossOptions();
+  drawHeadToHead();
+}
 
-  document.getElementById("predictBtn").addEventListener("click", run);
-  document.getElementById("modelMeta").textContent =
-    `Trained on ${MODEL.n_matches} matches (${MODEL.trained_on}) · ` +
-    `rolling backtest accuracy ${(MODEL.test_accuracy * 100).toFixed(1)}%, ` +
-    `ROC-AUC ${MODEL.test_roc_auc.toFixed(2)}`;
+function showError(text) {
+  $("error").textContent = text;
+  $("error").hidden = !text;
 }
 
 function syncTossOptions() {
-  const a = document.getElementById("teamA").value;
-  const b = document.getElementById("teamB").value;
-  const sel = document.getElementById("tossWinner");
+  const a = $("teamA").value, b = $("teamB").value;
+  const sel = $("tossWinner");
   const prev = sel.value;
   sel.innerHTML = "";
-  [a, b].forEach(t => sel.appendChild(new Option(t, t)));
+  [...new Set([a, b])].forEach((t) => sel.appendChild(new Option(t, t)));
   if ([a, b].includes(prev)) sel.value = prev;
+}
+
+function setSplit(barId, shareA, textA, textB, label) {
+  $(barId + "A").style.flexBasis = Math.min(90, Math.max(10, shareA * 100)) + "%";
+  $(barId + "A").textContent = textA;
+  $(barId + "B").textContent = textB;
+  $(barId === "bar" ? "probBar" : barId).setAttribute("aria-label", label);
+}
+
+function recordCard(team) {
+  const s = MODEL.team_stats[team];
+  const wrap = document.createElement("div");
+  const dt = document.createElement("dt");
+  dt.textContent = team;
+  const dd = document.createElement("dd");
+  dd.textContent = `Won ${(s.win_rate * 100).toFixed(0)}% of ${s.played} matches`;
+  const small = document.createElement("small");
+  small.textContent = `Won ${Math.round(s.form * MODEL.form_window)} of the last ${MODEL.form_window}.` + (s.active ? "" : " No longer plays.");
+  dd.appendChild(small);
+  wrap.append(dt, dd);
+  return wrap;
+}
+
+function drawHeadToHead() {
+  const a = $("teamA").value, b = $("teamB").value;
+  $("h2hA").textContent = a;
+  $("h2hB").textContent = a === b ? "" : b;
+  if (a === b) {
+    $("h2hNote").textContent = "Pick two different teams to compare them.";
+    $("h2hBar").hidden = true;
+    $("records").replaceChildren(recordCard(a));
+    return;
+  }
+  const aWins = (MODEL.h2h_wins[a] && MODEL.h2h_wins[a][b]) || 0;
+  const bWins = (MODEL.h2h_wins[b] && MODEL.h2h_wins[b][a]) || 0;
+  const total = aWins + bWins;
+  $("h2hBar").hidden = !total;
+  $("h2hNote").textContent = total
+    ? `${total} decided ${total === 1 ? "match" : "matches"} between them from 2008 to 2024. Wins for each side:`
+    : "These two teams never met in a decided match, so this signal is zero for them.";
+  if (total) setSplit("h2hBar", aWins / total, String(aWins), String(bWins), `${a} won ${aWins}, ${b} won ${bWins}`);
+  $("records").replaceChildren(recordCard(a), recordCard(b));
 }
 
 function buildFeatures(a, b, city, tossWinner, tossDecision) {
@@ -207,7 +318,7 @@ function buildFeatures(a, b, city, tossWinner, tossDecision) {
   const aWins = (h[a] && h[a][b]) || 0;
   const bWins = (h[b] && h[b][a]) || 0;
   const total = aWins + bWins;
-  const isHome = (t) => (homes[t] || []).includes(city) ? 1 : 0;
+  const isHome = (t) => ((homes[t] || []).includes(city) ? 1 : 0);
   return {
     win_rate_diff: s[a].win_rate - s[b].win_rate,
     form_diff: s[a].form - s[b].form,
@@ -218,57 +329,53 @@ function buildFeatures(a, b, city, tossWinner, tossDecision) {
   };
 }
 
-function run() {
-  const a = document.getElementById("teamA").value;
-  const b = document.getElementById("teamB").value;
-  const err = document.getElementById("error");
-  err.style.display = "none";
-  if (a === b) {
-    err.textContent = "Pick two different teams.";
-    err.style.display = "block";
-    document.getElementById("result").style.display = "none";
-    return;
-  }
-  const city = document.getElementById("city").value;
-  const tossWinner = document.getElementById("tossWinner").value;
-  const tossDecision = document.getElementById("tossDecision").value;
-
+function predict(a, b, city, tossWinner, tossDecision) {
   const f = buildFeatures(a, b, city, tossWinner, tossDecision);
   let z = 0;
   for (const k of MODEL.features) z += MODEL.coefficients[k] * f[k];
-  const pA = 1 / (1 + Math.exp(-z));
-
-  document.getElementById("nameA").textContent = a;
-  document.getElementById("nameB").textContent = b;
-  document.getElementById("barA").style.width = Math.max(8, pA * 100) + "%";
-  document.getElementById("barA").textContent = (pA * 100).toFixed(1) + "%";
-  document.getElementById("barB").textContent = ((1 - pA) * 100).toFixed(1) + "%";
-
-  const fav = pA >= 0.5 ? a : b;
-  const p = Math.max(pA, 1 - pA);
-  document.getElementById("verdict").innerHTML =
-    `Predicted winner: <strong>${fav}</strong> with a ${(p * 100).toFixed(1)}% win probability.`;
-
-  const body = document.getElementById("contribBody");
-  body.innerHTML = "";
-  for (const k of MODEL.features) {
-    const contrib = MODEL.coefficients[k] * f[k];
-    const tr = document.createElement("tr");
-    tr.innerHTML =
-      `<td>${FEATURE_LABELS[k] || k}</td>` +
-      `<td class="num">${f[k].toFixed(3)}</td>` +
-      `<td class="num">${MODEL.coefficients[k].toFixed(3)}</td>` +
-      `<td class="num ${contrib >= 0 ? "pos" : "neg"}">${contrib >= 0 ? "+" : ""}${contrib.toFixed(4)}</td>`;
-    body.appendChild(tr);
-  }
-  document.getElementById("result").style.display = "block";
+  return { pA: 1 / (1 + Math.exp(-z)), features: f };
 }
 
-init().catch(e => {
-  const err = document.getElementById("error");
-  err.textContent = "Failed to load model.json: " + e.message;
-  err.style.display = "block";
-});
+function run() {
+  if (!MODEL) return;
+  const a = $("teamA").value, b = $("teamB").value;
+  showError("");
+  if (a === b) {
+    showError("Pick two different teams.");
+    $("result").hidden = true;
+    return;
+  }
+  const { pA, features } = predict(a, b, $("city").value, $("tossWinner").value, $("tossDecision").value);
+  const pctA = (pA * 100).toFixed(1) + "%", pctB = ((1 - pA) * 100).toFixed(1) + "%";
+  $("nameA").textContent = a;
+  $("nameB").textContent = b;
+  setSplit("bar", pA, pctA, pctB, `${a} ${pctA}, ${b} ${pctB}`);
+
+  const favourite = pA >= 0.5 ? a : b;
+  const p = Math.max(pA, 1 - pA);
+  const strength = p < 0.53 ? "Too close to call." : p < 0.58 ? "A slight edge." : "A clear lean, by this model's standards.";
+  const small = document.createElement("small");
+  small.textContent = `${strength} On later matches it has been right about ${(MODEL.test_accuracy * 100).toFixed(0)}% of the time.`;
+  $("verdict").replaceChildren(`The model favours ${favourite} at ${(p * 100).toFixed(1)}%.`, small);
+
+  const rows = MODEL.features.map((k) => {
+    const effect = MODEL.coefficients[k] * features[k];
+    const tr = document.createElement("tr");
+    [FEATURE_LABELS[k] || k, features[k].toFixed(3), MODEL.coefficients[k].toFixed(3), (effect >= 0 ? "+" : "") + effect.toFixed(3)].forEach((text, i) => {
+      const cell = document.createElement(i ? "td" : "th");
+      if (i) cell.className = "num"; else cell.scope = "row";
+      cell.textContent = text;
+      tr.appendChild(cell);
+    });
+    return tr;
+  });
+  $("contribBody").replaceChildren(...rows);
+  $("result").hidden = false;
+}
+
+// Exposed so the page can be checked against src/predict.py.
+window.iplDemo = { predict: (...args) => predict(...args) };
+init();
 </script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 """Command-line predictor for the trained IPL match-winner model.
 
-Reads the exported model artifact (docs/model.json) and prints calibrated
+Reads the exported model artifact (docs/model.json) and prints
 win probabilities for a hypothetical fixture.
 
 Usage:
